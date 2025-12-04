@@ -1,0 +1,26 @@
+# Generated certificates and keys (sensitive)
+idp.crt
+idp.key
+cert.pem
+
+# Generated configuration files
+config.js
+idp-metadata.xml
+saved-config.json
+
+# Temporary files
+*.tmp
+.run-config
+
+# Node modules (if any)
+node_modules/
+
+# OS files
+.DS_Store
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+
