@@ -57,18 +57,26 @@ Go back to the Postman SAML configuration page and upload this file where it ask
 
 Click "Continue" or "Save".
 
-### Step 4: Authenticate
+### Step 4: Note the Access Code
+
+When the script finishes setting up, it will display a big **ACCESS CODE** in your terminal (something like `A1B2C3D4`). 
+
+Keep this terminal window visible - you'll need this code in the next step.
+
+### Step 5: Authenticate
 
 1. Go to your Postman team's login page (your-team.postman.co)
 2. Select the new SAML authentication option
-3. Click through the SAML login page - it should automatically authenticate you
-4. You're now logged in as the service account!
+3. You'll see a page asking for an "Access Code" - enter the code from your terminal
+4. Click "Continue to SAML Login"
+5. On the SAML page, just click "Sign In"
+6. You're now logged in as the service account!
 
-### Step 5: Get Your API Keys
+### Step 6: Get Your API Keys
 
 Once authenticated, you can create API keys for the service account from the Postman settings.
 
-### Step 6: Clean Up
+### Step 7: Clean Up
 
 **Important!** When you're done:
 
@@ -101,10 +109,11 @@ If something is using it, either stop that process or run the script and enter a
 
 ## Security Notes
 
-- This tool creates a temporary login system that auto-approves anyone who tries to use it
-- Only run it when you need to authenticate a service account
+- **Access code protection**: The SAML login page requires an access code that's only shown in your terminal. This prevents random people who find the tunnel URL from authenticating.
+- Only run this tool when you need to authenticate a service account
 - Always remove the SAML provider from Postman when you're done
 - The script automatically cleans up when you stop it
+- A new access code is generated each time you run the script
 
 ## Need Help?
 
