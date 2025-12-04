@@ -1,107 +1,126 @@
-# Local SAML IdP for Postman Service Account
+# SAMLite - Easy Service Account Authentication for Postman
 
-Complete all-in-one solution for authenticating Postman service accounts via local SAML 2.0 without enabling username/password.
+A simple tool that lets you create Postman service accounts without enabling username/password login for your whole team.
 
-## Problem
+## What Does This Do?
 
-Postman requires username/password authentication to be enabled to create service accounts. This is a security risk, even temporarily - any user could potentially log in with credentials instead of using SSO.
+Postman normally requires you to enable username/password authentication to create service accounts. This is a security risk because it means anyone on your team could bypass SSO and log in with just a password.
 
-## Solution
+**SAMLite solves this** by running a temporary, local SAML login system that only works for your specific service account. You run it, authenticate the service account, get your API keys, and shut it down. No security compromises.
 
-Run a local SAML Identity Provider that authenticates only your specific service account. Uses Cloudflare Tunnel to expose it securely to Postman.
+## Requirements
 
-## Quick Start
+Before you start, make sure you have:
+
+- **A Mac** (with Homebrew installed)
+- **Node.js** installed on your computer
+- **Admin access** to your Postman team settings
+
+Don't have these? Here's how to get them:
+- Homebrew: Open Terminal and paste: `/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"`
+- Node.js: `brew install node`
+
+## How to Use It
+
+### Step 1: Run the Script
+
+Open Terminal, navigate to this folder, and run:
 
 ```bash
 ./run.sh
 ```
 
-That's it. The script will:
-1. Install `cloudflared` and `saml-idp` (if needed)
-2. Ask for configuration (email, ACS URL, audience)
-3. Generate certificates and SAML metadata
-4. Start a Cloudflare Tunnel
-5. Generate the IdP metadata XML file
-6. Start the SAML IdP server
+The script will automatically install any missing tools.
 
-## Prerequisites
+### Step 2: Follow the Prompts
 
-- macOS with Homebrew (or manually install `cloudflared` and `saml-idp`)
-- Node.js (for `saml-idp`)
+The script will ask you for some information. Here's where to find each piece:
 
-## Workflow
+1. **Service account email** - The email address you want to use for the service account (you'll need to invite this email to your team first)
 
-1. Run `./run.sh`
-2. Provide configuration when prompted:
-   - Service account email
-   - SAML ACS URL (from Postman admin > Authentication > SAML 2.0)
-   - SAML Audience/Entity ID (from Postman)
-3. The script generates and displays `idp-metadata.xml` path
-4. Upload `idp-metadata.xml` to Postman SAML configuration
-5. The SAML IdP server stays running - authenticate your service account in Postman
-6. Extract API keys from authenticated session
-7. Stop with Ctrl+C
+2. **ACS URL** - Found in Postman:
+   - Go to your team settings
+   - Click "Authentication"
+   - Click "Add Authentication Method"
+   - Select "SAML 2.0"
+   - Copy the "ACS URL" shown on this page
 
-## Generated Files
+3. **Entity ID** - On the same Postman SAML configuration page, copy the "Entity ID"
 
-| File | Purpose |
-|------|---------|
-| `idp.crt` | Signing certificate |
-| `idp.key` | Signing key (keep secure) |
-| `idp-metadata.xml` | Upload to Postman SAML config |
-| `config.js` | User configuration (auto-generated) |
-| `.run-config` | Runtime settings (internal) |
+4. **Encryption Certificate** (optional) - If Postman provides a certificate file, download it and place it in this folder as `cert.pem`
 
-## Configuration Prompts
+### Step 3: Upload the Metadata File
 
-- **Service account email**: The email address for this SAML user (e.g., `api-user@postman.com`)
-- **SAML ACS URL**: From Postman admin settings (usually `https://identity.getpostman.com/saml/acs`)
-- **SAML Audience**: From Postman admin settings (usually `https://identity.getpostman.com`)
-- **First/Last name**: Optional, defaults to "Service Account"
-- **Local port**: Defaults to 7000
+After entering your information, the script will create a file called `idp-metadata.xml`.
+
+Go back to the Postman SAML configuration page and upload this file where it asks for "Identity Provider Metadata".
+
+Click "Continue" or "Save".
+
+### Step 4: Authenticate
+
+1. Go to your Postman team's login page (your-team.postman.co)
+2. Select the new SAML authentication option
+3. Click through the SAML login page - it should automatically authenticate you
+4. You're now logged in as the service account!
+
+### Step 5: Get Your API Keys
+
+Once authenticated, you can create API keys for the service account from the Postman settings.
+
+### Step 6: Clean Up
+
+**Important!** When you're done:
+
+1. Press `Ctrl+C` in Terminal to stop the script
+2. Go back to Postman Team Settings > Authentication
+3. Remove the SAML provider you created
+
+This ensures nobody else can use this temporary login method.
+
+## Saved Configuration
+
+The script remembers your settings. Next time you run it, it will ask if you want to use your saved configuration. Just press Enter to use the same settings, or type 'n' to enter new ones.
 
 ## Troubleshooting
 
-### "Cloudflare Tunnel failed to start"
-- Check `cloudflared` is installed: `which cloudflared`
-- Try installing manually: `brew install cloudflare/cloudflare/cloudflared`
-- Check for port conflicts on 7000
+### "Command not found" when running the script
 
-### "saml-idp not found"
-- Check Node.js is installed: `node --version`
-- Install globally: `npm install -g saml-idp`
+Make sure you're in the right folder. Run `ls` and you should see `run.sh` in the list.
 
-### "Signature verification failed in Postman"
-- Ensure you uploaded the correct `idp-metadata.xml` file
-- Run the script again to regenerate with correct configuration
+### The tunnel URL gives an error
 
-### "ACS URL mismatch"
-- Check the ACS URL from Postman matches what you provided
-- Rerun `./run.sh` with correct values
+Wait 30 seconds and try again. Sometimes Cloudflare needs a moment to set up the connection.
+
+### "Cannot read properties of undefined" error
+
+This usually means the configuration file got corrupted. Delete `config.js` from this folder and run the script again.
+
+### Authentication fails in Postman
+
+- Make sure the service account email was invited to your Postman team
+- Double-check that you copied the ACS URL and Entity ID correctly
+- Make sure you uploaded the `idp-metadata.xml` file to Postman
+
+### The script won't start
+
+Make sure nothing else is using port 7000. You can check by running:
+```bash
+lsof -i :7000
+```
+
+If something is using it, either stop that process or run the script and enter a different port number when asked.
 
 ## Security Notes
 
-- This IdP auto-authenticates without verifying credentials (it's local-only)
-- Only run when actively authenticating the service account
-- The tunnel is exposed publicly - use Cloudflare Access controls if needed
-- Keep `idp.key` secure
-- Delete generated files after extracting API keys
+- This tool creates a temporary login system that auto-approves anyone who tries to use it
+- Only run it when you need to authenticate a service account
+- Always remove the SAML provider from Postman when you're done
+- The script automatically cleans up when you stop it
 
-## Advanced: Multiple Service Accounts
+## Need Help?
 
-To set up additional service accounts, simply run `./run.sh` again with different email addresses. Each generates its own configuration.
-
-## Cleanup
-
-When done:
-1. Stop the script (Ctrl+C)
-2. Delete the Cloudflare Tunnel session
-3. Remove the SAML provider from Postman admin
-4. Delete this directory
-
-## Support
-
-For issues with:
-- **cloudflared**: https://developers.cloudflare.com/cloudflare-one/
-- **saml-idp**: https://github.com/aredo/saml-idp
-- **Postman SAML**: Check Postman admin documentation
+If you run into issues:
+1. Try stopping the script (`Ctrl+C`) and running it again
+2. Delete any generated files (`idp.crt`, `idp.key`, `config.js`, `idp-metadata.xml`) and start fresh
+3. Make sure you have the latest version of this tool
