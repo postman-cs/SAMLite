@@ -527,7 +527,7 @@ for i in {1..60}; do
             fi
             
             # Wait for edge propagation and verify tunnel is accessible
-            print_info "Verifying tunnel is accessible..."
+            print_info "Verifying tunnel is accessible (wait a second)..."
             for attempt in {1..10}; do
                 if curl -s -o /dev/null -w "%{http_code}" --max-time 5 "$TUNNEL_URL" 2>/dev/null | grep -q "200\|302"; then
                     print_info "Tunnel verified accessible"
