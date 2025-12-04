@@ -80,21 +80,9 @@ This ensures nobody else can use this temporary login method.
 
 ## Saved Configuration
 
-The script remembers your settings. Next time you run it, it will ask if you want to use your saved configuration. Just press Enter to use the same settings, or type 'n' to enter new ones.
+The script remembers your email, ACS URL, and Entity ID. Next time you run it, it will ask if you want to use your saved configuration - just press Enter to skip re-entering those values.
 
-## Troubleshooting
-
-### "Command not found" when running the script
-
-Make sure you're in the right folder. Run `ls` and you should see `run.sh` in the list.
-
-### The tunnel URL gives an error
-
-Wait 30 seconds and try again. Sometimes Cloudflare needs a moment to set up the connection.
-
-### "Cannot read properties of undefined" error
-
-This usually means the configuration file got corrupted. Delete `config.js` from this folder and run the script again.
+**However**, you'll still need to re-upload the `idp-metadata.xml` file to Postman each time you run the script. This is because the Cloudflare tunnel URL changes every time, and that URL is embedded in the metadata file.
 
 ### Authentication fails in Postman
 

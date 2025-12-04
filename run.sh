@@ -29,12 +29,19 @@ NC='\033[0m'
 TUNNEL_PID=""
 TUNNEL_OUTPUT=""
 SAML_PID=""
+PROXY_PID=""
 ENCRYPTION_PUBKEY=""
+ACCESS_CODE=""
 
 # Cleanup function - runs on Ctrl+C
 cleanup() {
     echo ""
     echo -e "${YELLOW}⏹ Shutting down...${NC}"
+
+    # Kill auth proxy if running
+    if [[ ! -z "$PROXY_PID" ]] && kill -0 $PROXY_PID 2>/dev/null; then
+        kill $PROXY_PID 2>/dev/null || true
+    fi
 
     # Kill SAML IdP if running
     if [[ ! -z "$SAML_PID" ]] && kill -0 $SAML_PID 2>/dev/null; then
@@ -359,13 +366,16 @@ module.exports = {
 EOF
 
 # ============================================
-# STEP 1: Start SAML IdP FIRST (before tunnel)
+# STEP 1: Start SAML IdP and Auth Proxy
 # ============================================
-# cloudflared verifies the origin is reachable when establishing the tunnel,
-# so saml-idp must be running first.
+# Generate access code for authentication
+ACCESS_CODE=$(openssl rand -hex 4 | tr '[:lower:]' '[:upper:]')
+
+# Internal port for SAML IdP (proxy listens on external port)
+IDP_PORT=$((PORT + 1))
 
 echo ""
-print_step "Starting SAML IdP on port $PORT..."
+print_step "Starting SAML IdP..."
 
 # Check if encryption certificate is provided and valid
 if [[ ! -z "$ENCRYPTION_CERT" ]]; then
@@ -380,7 +390,7 @@ if [[ ! -z "$ENCRYPTION_CERT" ]]; then
             rm -f "$ENCRYPTION_PUBKEY"
             saml-idp \
                 --host "127.0.0.1" \
-                --port "$PORT" \
+                --port "$IDP_PORT" \
                 --issuer "$ISSUER" \
                 --acsUrl "$ACS_URL" \
                 --audience "$AUDIENCE" \
@@ -391,7 +401,7 @@ if [[ ! -z "$ENCRYPTION_CERT" ]]; then
         else
             saml-idp \
                 --host "127.0.0.1" \
-                --port "$PORT" \
+                --port "$IDP_PORT" \
                 --issuer "$ISSUER" \
                 --acsUrl "$ACS_URL" \
                 --audience "$AUDIENCE" \
@@ -408,7 +418,7 @@ if [[ ! -z "$ENCRYPTION_CERT" ]]; then
         print_info "Continuing without encryption..."
         saml-idp \
             --host "127.0.0.1" \
-            --port "$PORT" \
+            --port "$IDP_PORT" \
             --issuer "$ISSUER" \
             --acsUrl "$ACS_URL" \
             --audience "$AUDIENCE" \
@@ -420,7 +430,7 @@ if [[ ! -z "$ENCRYPTION_CERT" ]]; then
 else
     saml-idp \
         --host "127.0.0.1" \
-        --port "$PORT" \
+        --port "$IDP_PORT" \
         --issuer "$ISSUER" \
         --acsUrl "$ACS_URL" \
         --audience "$AUDIENCE" \
@@ -430,10 +440,10 @@ else
     SAML_PID=$!
 fi
 
-# Wait for SAML IdP to start and verify it's listening
+# Wait for SAML IdP to start
 print_info "Waiting for SAML IdP to start..."
 for i in {1..30}; do
-    if curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:$PORT" 2>/dev/null | grep -q "200\|302\|404"; then
+    if curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:$IDP_PORT" 2>/dev/null | grep -q "200\|302\|404"; then
         break
     fi
     if ! kill -0 $SAML_PID 2>/dev/null; then
@@ -450,6 +460,21 @@ if ! kill -0 $SAML_PID 2>/dev/null; then
 fi
 
 print_info "SAML IdP is running (PID: $SAML_PID)"
+
+# Start authentication proxy
+print_step "Starting authentication proxy on port $PORT..."
+AUTH_PASSWORD="$ACCESS_CODE" PROXY_PORT="$PORT" IDP_PORT="$IDP_PORT" node "$SCRIPT_DIR/auth-proxy.js" > /dev/null 2>&1 &
+PROXY_PID=$!
+
+# Wait for proxy to start
+sleep 2
+if ! kill -0 $PROXY_PID 2>/dev/null; then
+    print_error "Auth proxy failed to start"
+    kill $SAML_PID 2>/dev/null || true
+    exit 1
+fi
+
+print_info "Auth proxy is running (PID: $PROXY_PID)"
 echo ""
 
 # ============================================
@@ -590,6 +615,14 @@ echo ""
 echo ""
 echo -e "${GREEN}✓ Everything is running!${NC}"
 echo ""
+echo -e "${RED}╔════════════════════════════════════════════════════════╗${NC}"
+echo -e "${RED}║                    ACCESS CODE                         ║${NC}"
+echo -e "${RED}║                                                        ║${NC}"
+echo -e "${RED}║                      ${NC}${GREEN}$ACCESS_CODE${NC}${RED}                        ║${NC}"
+echo -e "${RED}║                                                        ║${NC}"
+echo -e "${RED}║  Enter this code when visiting the tunnel URL          ║${NC}"
+echo -e "${RED}╚════════════════════════════════════════════════════════╝${NC}"
+echo ""
 echo -e "${BLUE}═══════════════════════════════════════════════════════${NC}"
 echo -e "${YELLOW}Next Steps:${NC}"
 echo ""
@@ -600,15 +633,13 @@ echo "     - Click 'Continue' or 'Save'"
 echo ""
 echo "  2. Go to your postman subdomain and select the new SAML provider"
 echo ""
-echo "  3. Just click 'next' on the SAML page and you should be authenticated"
+echo "  3. Enter the access code ($ACCESS_CODE) when prompted"
 echo ""
-echo "  4. Press Ctrl+C when done to stop this script and clean up the server and tunnel"
+echo "  4. Click 'Sign In' on the SAML page to authenticate"
 echo ""
-echo "  5. You can now use the service account to make API requests"
+echo "  5. Press Ctrl+C when done to stop and clean up"
 echo ""
-echo "  6. Remember to remove the SAML provider as an authentication method when you're done."
-echo ""
-echo "  7. If you need to re-authenticate at any point, you'll need to re-create the SAML provider. "
+echo "  6. Remember to remove the SAML provider from Postman when done"
 echo ""
 echo -e "${BLUE}═══════════════════════════════════════════════════════${NC}"
 echo ""
