@@ -4,7 +4,7 @@ A simple tool that lets you create Postman service accounts without enabling use
 
 ## What Does This Do?
 
-Postman normally requires you to enable username/password authentication to create service accounts. This is a security risk because it means anyone on your team could bypass SSO and log in with just a password.
+Maybe you don't want to (or can't) set up a service account on your IDP/SSO provider and you don't want to enable username and password globally just to get a service account API key.
 
 **SAMLite solves this** by running a temporary, local SAML login system that only works for your specific service account. You run it, authenticate the service account, get your API keys, and shut it down. No security compromises.
 
